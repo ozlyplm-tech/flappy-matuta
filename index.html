@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>Flappy Matuta — игра в браузере</title>
+  <meta name="description" content="Flappy Matuta — браузерная аркада: подпрыгивай и пролетай между трубами. Свой герой, свои звуки и фон.">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#0b0c10;--card:#111318;--muted:#aab0bc;--accent:#22c55e;--accent-2:#3b82f6;
+      --sky:#86cfe3;--ground:#6b4f2d;--pipeBody:#6bd10b;--pipeDark:#2c6b05;--pipeLight:#b8ff84;--pipeOutline:#0b0b0b;--ui:#ffffff
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;padding:0;font-family:"Inter",system-ui,Arial;background:var(--bg);color:#fff;scroll-behavior:smooth}
+    a{color:inherit}
+    .container{max-width:1100px;margin:0 auto;padding:0 20px}
+    header{position:sticky;top:0;z-index:50;background:rgba(11,12,16,.7);backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,255,255,.08)}
+    nav{display:flex;align-items:center;justify-content:space-between;height:56px}
+    .brand{font-weight:800;letter-spacing:.5px}
+    .nav-actions a{display:inline-block;margin-left:12px;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12)}
+    .cta{background:linear-gradient(90deg,var(--accent),var(--accent-2));border:none}
+    /* Hero */
+    .hero{padding:72px 0;background:radial-gradient(100% 100% at 50% 0%, rgba(34,197,94,.15) 0%, rgba(59,130,246,.08) 35%, rgba(11,12,16,0) 65%)}
+    .hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:32px;align-items:center}
+    .kicker{color:var(--muted);text-transform:uppercase;font-size:12px;letter-spacing:.18em}
+    .hero h1{font-size:42px;line-height:1.1;margin:.25rem 0 1rem}
+    .hero p{color:#dbe3ef;opacity:.9}
+    .hero .buttons{display:flex;gap:12px;flex-wrap:wrap}
+    .card{background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:14px}
+    /* Features */
+    .features{padding:54px 0 10px}
+    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+    .feature{background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:18px}
+    .feature h3{margin:6px 0 6px;font-size:18px}
+    .muted{color:var(--muted)}
+    /* Play section */
+    #play{padding:54px 0 80px}
+    .game-wrap{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+    .panel{background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:16px}
+    .panel h2{margin:0 0 10px}
+    .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+    .toolbar label{font-size:12px;color:#e6eefc;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);padding:6px 8px;border-radius:10px}
+    .toolbar input[type=file]{max-width:160px}
+    .toolbar input[type=range]{width:120px}
+    .hint{margin-top:8px;color:#cfe3ff;font-weight:700}
+    canvas{background:var(--sky);touch-action:manipulation;display:block;max-width:100%;height:auto;border-radius:16px;border:1px solid rgba(255,255,255,.08)}
+    footer{padding:26px 0;border-top:1px solid rgba(255,255,255,.08);color:var(--muted);text-align:center}
+    @media (max-width: 980px){ .hero-grid{grid-template-columns:1fr} .grid-3{grid-template-columns:1fr} .game-wrap{grid-template-columns:1fr} }
+
+    .hero-logo{font-weight:900;font-size:56px;line-height:0.95;text-align:center;letter-spacing:2px;
+      background:linear-gradient(135deg,#7dd3fc 0%,#60a5fa 35%,#34d399 100%);
+      -webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 6px 24px rgba(0,0,0,.25)}
+
+    /* Leaderboard styles */
+    table.leader{width:100%;border-collapse:separate;border-spacing:0 6px}
+    table.leader th, table.leader td{padding:8px 10px}
+    table.leader thead th{font-size:12px;color:var(--muted);text-align:left;border-bottom:1px solid rgba(255,255,255,.08)}
+    table.leader tbody tr{background:var(--card);border:1px solid rgba(255,255,255,.08)}
+    table.leader tbody tr td{border-top:1px solid rgba(255,255,255,.08)}
+    .lb-toolbar{display:flex;gap:8px;align-items:center;margin:10px 0}
+  </style>
+</head>
+<body>
+<header>
+  <div class="container">
+    <nav>
+      <div class="brand">Flappy Matuta</div>
+      <div class="nav-actions">
+        <a href="#features">Что внутри</a>
+        <a class="cta" href="#play">Играть</a>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <div class="kicker">сообщение сверху</div>
+      <h1>УМАР НА СВЯЗЬ ХОТЬ ИНОГДА ВЫХОДИ!</h1>
+      <p style="text-transform:uppercase;font-weight:700;letter-spacing:.3px;">нажимай кнопка мышка, или на экранчик пальчиком, прыгай и пролетай дон</p>
+      <p class="muted" style="max-width:640px">Короче, сделал чтоб каждый мог <b>своего перса</b> вставить, и чисто хаха ловить, чо по кайфу делайте, и матуте передайте, чтоб со старшими на связь выходил!</p>
+      <div class="buttons" style="margin-top:18px">
+        <a class="cta" href="#play">Начать играть ↓</a>
+        <a href="#features">Что внутри</a>
+      </div>
+    </div>
+    <div class="card" style="display:flex;align-items:center;justify-content:center;min-height:320px">
+      <div class="hero-logo" aria-label="ASTIQ MATUTA">ASTIQ MATUTA</div>
+    </div>
+  </div>
+</section>
+
+<section id="features" class="features">
+  <div class="container grid-3">
+    <div class="feature"><h3>Кастомизация</h3><p class="muted">Хочешь — ставь фотку братишки, свой фон и звуки (flap/score/hit). Всё хранится у тебя в браузере — по кайфу и без заморочек.</p></div>
+    <div class="feature"><h3>Плавный геймплей</h3><p class="muted">Летит ровненько: 60 Гц, физика мягкая — птица не дёргается, всё чётко.</p></div>
+    <div class="feature"><h3>Работает везде</h3><p class="muted">Телефон — тапнул, ПК — кликнул/пробел. Ничего ставить не надо: зашёл и играешь.</p></div>
+  </div>
+</section>
+
+<section id="play">
+  <div class="container game-wrap">
+    <div class="panel">
+      <h2>Играй</h2>
+      <canvas id="game" width="360" height="640" aria-label="Flappy Matuta"></canvas>
+      <div class="hint">tap/click/space — jump</div>
+      <div class="toolbar">
+        <label>Фото героя: <input id="spriteFile" type="file" accept="image/*"></label>
+        <label>Размер: <input id="sizeRange" type="range" min="24" max="64" value="34"></label>
+        <label>Фон: <input id="bgFile" type="file" accept="image/*"></label>
+        <button id="resetBgBtn" type="button" title="Сброс фона">Сброс фона</button>
+        <label>Flap: <input id="flapFile" type="file" accept="audio/*"></label>
+        <label>Score: <input id="scoreFile" type="file" accept="audio/*"></label>
+        <label>Hit: <input id="hitFile" type="file" accept="audio/*"></label>
+        <label>Громк.: <input id="volRange" type="range" min="0" max="100" value="70"></label>
+        <button id="resetSfxBtn" type="button" title="Сброс звуков">Сброс звука</button>
+        <button id="resetBtn" type="button">Сброс героя</button>
+        <button id="presetBtn" type="button" title="Вернуть мои стандартные">Мои стандартные</button>
+        <button id="muteBtn" type="button" title="Звук">🔊</button>
+        <button id="fsBtn" type="button" title="Во весь экран">⛶ Во весь экран</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Как играть</h2>
+      <ol>
+        <li><b>Жми пробел</b> или <b>тапни/кликни</b> — птичка сразу подпрыгнет. Не мешкай 😉</li>
+        <li>Маневрируй между трубами — главное, не врежься, брат.</li>
+        <li>Для угара загружай <b>своего перса</b>, фон и звуки в панели ниже.</li>
+      </ol>
+      <p class="muted">Экраны: старт — «Готов дон?», проигрыш — «АХАХАХА ЛОХ / АЛО ЗАКАН-ЮРТ». Хочешь — поменяем тексты под тебя.</p>
+    </div>
+    <div class="panel">
+      <h2>Таблица лидеров</h2>
+      <div class="lb-toolbar">
+        <input id="nickInput" type="text" placeholder="Твой ник" style="flex:1;min-width:140px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:#0f1216;color:#fff">
+        <button id="saveScoreBtn" type="button">Сохранить рекорд</button>
+        <button id="clearLbBtn" type="button" title="Очистить таблицу">Очистить</button>
+      </div>
+      <table class="leader" aria-label="Лидеры" id="lbTable">
+        <thead><tr><th>#</th><th>Ник</th><th>Очки</th><th>Когда</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="muted" style="margin-top:6px">Рекорды сохраняются локально в твоём браузере.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">© Flappy Matuta. Сделано для весёлой тренировки реакции :)</div>
+</footer>
+
+<script>
+'use strict';
+
+// === Вшитые дефолтные ассеты без btoa/atob для надёжности ===
+const EMBED_BG = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#83c9ff"/>
+        <stop offset="1" stop-color="#bde6ff"/>
+      </linearGradient>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#sky)"/>
+    <g fill="#6fb18d">
+      <path d="M0 480 L140 360 L240 430 L340 320 L500 480 L960 480 L960 640 L0 640 Z"/>
+      <path d="M0 520 L200 380 L300 440 L420 360 L640 520 L960 520 L960 640 L0 640 Z" fill="#5a997a"/>
+    </g>
+  </svg>`);
+const EMBED_SPRITE = 'data:image/svg+xml;utf8,' + encodeURIComponent(`
+  <svg xmlns="http://www.w3.org/2000/svg" width="64" height="48">
+    <rect width="64" height="48" rx="10" fill="#ffd34d"/>
+    <circle cx="44" cy="18" r="6" fill="#fff"/>
+    <circle cx="46" cy="18" r="2.4" fill="#000"/>
+    <rect x="10" y="20" width="16" height="8" rx="2" fill="#333"/>
+  </svg>`);
+
+// ---------------- MAIN GAME ----------------
+(() => {
+  const c = document.getElementById('game');
+  const ctx = c.getContext('2d');
+  function fit(){ const ratio=c.width/c.height; const vw=Math.min(innerWidth,900); const vh=innerHeight; const w=Math.min(vw, vh*ratio); const h=w/ratio; c.style.width=w+'px'; c.style.height=h+'px'; }
+  addEventListener('resize', fit); fit();
+  let last = performance.now(), acc = 0; const FIXED_DT = 1000/60;
+  const GRAVITY=0.22, FLAP=4.2, PIPE_GAP=122, PIPE_W=52, PIPE_VX=1.6, GROUND_H=112, SPAWN_EVERY=100;
+  const STATE={READY:0,PLAY:1,GAMEOVER:2}; let state=STATE.READY; let justGameOver=false;
+
+  // AUDIO
+  let audioCtx=null, masterGain=null; let muted=localStorage.getItem('fm_muted')==='1';
+  let volume=Math.max(0,Math.min(100,Number(localStorage.getItem('fm_volume')||'70')));
+  function ensureAudio(){ if(audioCtx) return; const AC=window.AudioContext||window.webkitAudioContext; audioCtx=new AC(); masterGain=audioCtx.createGain(); masterGain.gain.value=volume/100; masterGain.connect(audioCtx.destination); }
+  let sfxBuffers={flap:null,score:null,hit:null};
+  function dataURLToArrayBuffer(dataURL){ const base64=dataURL.split(',')[1]; const binary=atob(base64); const len=binary.length; const buf=new ArrayBuffer(len); const view=new Uint8Array(buf); for(let i=0;i<len;i++) view[i]=binary.charCodeAt(i); return buf; }
+  function loadSfxFromFile(inputEl,name){ const file=inputEl?.files?.[0]; if(!file) return; const r=new FileReader(); r.onload=async()=>{ try{ ensureAudio(); const ab=dataURLToArrayBuffer(String(r.result)); const decoded=await audioCtx.decodeAudioData(ab); sfxBuffers[name]=decoded; localStorage.setItem('fm_sfx_'+name, String(r.result)); }catch(e){} }; r.readAsDataURL(file); }
+  function playSfx(name='flap'){ if(muted||!audioCtx) return; const now=audioCtx.currentTime; const buf=sfxBuffers[name]; if(buf){ const src=audioCtx.createBufferSource(); src.buffer=buf; const g=audioCtx.createGain(); g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.4, now+0.01); g.gain.exponentialRampToValueAtTime(0.0001, now+0.25); src.connect(g).connect(masterGain); src.start(now); return; }
+    const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.connect(g).connect(masterGain);
+    if(name==='flap'){
+      o.type='square'; o.frequency.setValueAtTime(700,now); o.frequency.exponentialRampToValueAtTime(1100, now+0.08);
+      g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.35, now+0.01); g.gain.exponentialRampToValueAtTime(0.0001, now+0.16);
+      o.start(now); o.stop(now+0.18);
+    } else if(name==='score'){
+      o.type='sine'; o.frequency.setValueAtTime(1200,now);
+      g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.35, now+0.01); g.gain.exponentialRampToValueAtTime(0.0001, now+0.18);
+      o.start(now); o.stop(now+0.20);
+    } else {
+      o.type='sawtooth'; o.frequency.setValueAtTime(200,now); o.frequency.exponentialRampToValueAtTime(70, now+0.22);
+      g.gain.setValueAtTime(0,now); g.gain.linearRampToValueAtTime(0.4, now+0.01); g.gain.exponentialRampToValueAtTime(0.0001, now+0.3);
+      o.start(now); o.stop(now+0.32);
+    }
+  }
+
+  // Первый запуск: засеиваем дефолты, если пусто
+  (function seedDefaults(){
+    if(!localStorage.getItem('fm_bg')) localStorage.setItem('fm_bg', EMBED_BG);
+    if(!localStorage.getItem('fm_sprite')) localStorage.setItem('fm_sprite', EMBED_SPRITE);
+  })();
+
+  // BIRD
+  const bird={ x:60,y:200,w:34,h:24,vy:0,rot:0,targetRot:0,flapPhase:0,sprite:null,
+    draw(){ ctx.save(); ctx.translate(this.x+this.w/2,this.y+this.h/2); ctx.rotate(this.rot);
+      if(this.sprite&&this.sprite.complete){ ctx.drawImage(this.sprite,-this.w/2,-this.h/2,this.w,this.h);} else {
+        ctx.fillStyle='#ffd34d'; ctx.fillRect(-this.w/2,-this.h/2,this.w,this.h);
+      }
+      ctx.restore(); },
+    physics(){ this.vy+=GRAVITY; this.y+=this.vy; this.targetRot=Math.max(-0.5,Math.min(1.0,this.vy/8)); this.rot+=(this.targetRot-this.rot)*0.15; this.flapPhase+=0.25+Math.max(0,this.vy)*0.02; },
+    flap(){ this.vy=-FLAP; this.targetRot=-0.6; }
+  };
+
+  let spriteSrc = localStorage.getItem('fm_sprite') || EMBED_SPRITE;
+  let bgSrc = localStorage.getItem('fm_bg') || EMBED_BG;
+
+  (function loadSprite(){ const im=new Image(); im.onload=()=>bird.sprite=im; im.onerror=()=>{ const f=new Image(); f.src=EMBED_SPRITE; f.onload=()=>bird.sprite=f; }; im.src=spriteSrc; })();
+
+  // UI refs
+  const bgFile=document.getElementById('bgFile');
+  const resetBgBtn=document.getElementById('resetBgBtn');
+  const spriteFile=document.getElementById('spriteFile');
+  const sizeRange=document.getElementById('sizeRange');
+  const resetBtn=document.getElementById('resetBtn');
+  const presetBtn=document.getElementById('presetBtn');
+  const muteBtn=document.getElementById('muteBtn');
+  const volRange=document.getElementById('volRange');
+  const flapFile=document.getElementById('flapFile');
+  const scoreFile=document.getElementById('scoreFile');
+  const hitFile=document.getElementById('hitFile');
+
+  sizeRange.addEventListener('input',()=>{ bird.w=bird.h=Number(sizeRange.value); });
+  resetBtn.addEventListener('click',()=>{ localStorage.removeItem('fm_sprite'); location.reload(); });
+  presetBtn.addEventListener('click',()=>{ localStorage.setItem('fm_bg', EMBED_BG); localStorage.setItem('fm_sprite', EMBED_SPRITE); location.reload(); });
+
+  // звук UI
+  function syncMute(){ muteBtn.textContent = muted ? '🔇' : '🔊'; }
+  function syncVol(){ volRange.value=String(volume); if(masterGain) masterGain.gain.value=volume/100; }
+  syncMute(); syncVol();
+  muteBtn.addEventListener('click',()=>{ muted=!muted; localStorage.setItem('fm_muted', muted?'1':'0'); syncMute(); if(!muted){ ensureAudio(); playSfx('score'); } });
+  volRange.addEventListener('input',()=>{ volume=Number(volRange.value); localStorage.setItem('fm_volume', String(volume)); ensureAudio(); syncVol(); });
+
+  // загрузка sfx
+  flapFile?.addEventListener('change',()=>loadSfxFromFile(flapFile,'flap'));
+  scoreFile?.addEventListener('change',()=>loadSfxFromFile(scoreFile,'score'));
+  hitFile?.addEventListener('change',()=>loadSfxFromFile(hitFile,'hit'));
+
+  // картинки из файлов
+  let bgImg=null, bgPan=0;
+  (function initBg(){ const im=new Image(); im.onload=()=>{ bgImg=im; }; im.onerror=()=>{ const f=new Image(); f.src=EMBED_BG; f.onload=()=>{ bgImg=f; }; }; im.src=bgSrc; })();
+  if(spriteFile){ spriteFile.addEventListener('change',(e)=>{ const f=e.target.files?.[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ const data=String(r.result); localStorage.setItem('fm_sprite', data); const im=new Image(); im.src=data; im.onload=()=>bird.sprite=im; }; r.readAsDataURL(f); }); }
+  if(bgFile){ bgFile.addEventListener('change',(e)=>{ const f=e.target.files?.[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ const data=String(r.result); localStorage.setItem('fm_bg', data); const im=new Image(); im.src=data; im.onload=()=>{ bgImg=im; }; }; r.readAsDataURL(f); }); }
+  if(resetBgBtn){ resetBgBtn.addEventListener('click',()=>{ localStorage.removeItem('fm_bg'); bgImg=null; }); }
+
+  const pipes=[]; let frame=0; let score=0; let best=Number(localStorage.getItem('flappy_matuta_best')||0);
+  function reset(){ bird.y=200; bird.vy=0; bird.rot=0; bird.targetRot=0; bird.flapPhase=0; pipes.length=0; score=0; frame=0; state=STATE.READY; justGameOver=false; }
+  reset();
+
+  function rnd(min,max){ return Math.random()*(max-min)+min; }
+  function spawnPipe(){ const topH=Math.floor(rnd(40, c.height-112-PIPE_GAP-40)); pipes.push({x:c.width, top:topH, passed:false}); }
+  function drawBackground(){ if(bgImg && bgImg.complete){ const cw=c.width, ch=c.height; const ir=bgImg.width/bgImg.height; const cr=cw/ch; let dw,dh; if(ir>cr){ dh=ch; dw=dh*ir;} else { dw=cw; dh=dw/ir; } const maxX=Math.max(0,dw-cw); if(maxX>0){ bgPan=(bgPan+0.25)%maxX; } else { bgPan=0; } const x=-Math.floor(bgPan); const y=Math.floor((ch-dh)/2); ctx.drawImage(bgImg,x,y,dw,dh); if(maxX>0){ ctx.drawImage(bgImg, x+Math.ceil(dw), y, dw, dh); } } else { ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--sky'); ctx.fillRect(0,0,c.width,c.height); } }
+  function drawGround(){ ctx.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--ground'); ctx.fillRect(0,c.height-112,c.width,112); }
+  function drawPipes(){
+    const bodyC='#6bd10b', darkC='#2c6b05', lightC='#b8ff84', outlineC='#0b0b0b';
+    const capH=20;
+    pipes.forEach(p=>{
+      // верхняя колонна
+      ctx.fillStyle=bodyC; ctx.fillRect(p.x,0,PIPE_W,p.top);
+      ctx.fillStyle=darkC; ctx.fillRect(p.x+3,0,4,p.top);
+      ctx.fillStyle=lightC; ctx.fillRect(p.x+Math.floor(PIPE_W*0.7),2, Math.floor(PIPE_W*0.1), p.top-4);
+      // шляпка верха
+      ctx.fillStyle=bodyC; ctx.fillRect(p.x-6,p.top-capH,PIPE_W+12,capH);
+      ctx.strokeStyle=outlineC; ctx.lineWidth=4; ctx.strokeRect(p.x,0,PIPE_W,p.top);
+      ctx.strokeRect(p.x-6,p.top-capH,PIPE_W+12,capH);
+      // нижняя колонна
+      const bottomY=p.top+PIPE_GAP; const h=c.height-112-bottomY;
+      ctx.fillStyle=bodyC; ctx.fillRect(p.x,bottomY,PIPE_W,h);
+      ctx.fillStyle=darkC; ctx.fillRect(p.x+3,bottomY,4,h);
+      ctx.fillStyle=lightC; ctx.fillRect(p.x+Math.floor(PIPE_W*0.7),bottomY+2, Math.floor(PIPE_W*0.1), h-4);
+      // шляпка низа
+      ctx.fillStyle=bodyC; ctx.fillRect(p.x-6,bottomY,PIPE_W+12,capH);
+      ctx.strokeStyle=outlineC; ctx.lineWidth=4; ctx.strokeRect(p.x,bottomY,PIPE_W,h);
+      ctx.strokeRect(p.x-6,bottomY,PIPE_W+12,capH);
+    });
+  }
+  function updatePipes(){
+    for(let i=pipes.length-1;i>=0;i--){
+      const p=pipes[i];
+      p.x-=PIPE_VX;
+      if(!p.passed && p.x+PIPE_W<bird.x){
+        p.passed=true; score++; best=Math.max(best,score); localStorage.setItem('flappy_matuta_best',best);
+        ensureAudio(); playSfx('score');
+      }
+      if(p.x+PIPE_W<0) pipes.splice(i,1);
+    }
+    if(frame%SPAWN_EVERY===0) spawnPipe();
+  }
+  function collide(){ if(bird.y<0) return true; if(bird.y+bird.h>c.height-112) return true; for(const p of pipes){ const inX=bird.x+bird.w>p.x && bird.x<p.x+PIPE_W; if(!inX) continue; const gapTop=p.top; const gapBottom=p.top+PIPE_GAP; const inGap=bird.y>gapTop && bird.y+bird.h<gapBottom; if(!inGap) return true; } return false; }
+
+  // ====== Leaderboard (localStorage) ======
+  const lbTable=document.getElementById('lbTable');
+  const nickInput=document.getElementById('nickInput');
+  const saveScoreBtn=document.getElementById('saveScoreBtn');
+  const clearLbBtn=document.getElementById('clearLbBtn');
+
+  function loadLB(){ try{ return JSON.parse(localStorage.getItem('fm_leaderboard')||'[]'); }catch(e){ return []; } }
+  function saveLB(list){ localStorage.setItem('fm_leaderboard', JSON.stringify(list)); }
+  function renderLB(){ if(!lbTable) return; const tbody=lbTable.querySelector('tbody'); tbody.innerHTML=''; const list=loadLB(); list.sort((a,b)=>b.score-a.score); list.slice(0,10).forEach((r,i)=>{ const tr=document.createElement('tr'); tr.innerHTML=`<td>${i+1}</td><td>${r.name||'Гость'}</td><td>${r.score}</td><td>${new Date(r.time).toLocaleString()}</td>`; tbody.appendChild(tr); }); }
+  function submitScore(name,pts){ if(pts<=0) return; const list=loadLB(); list.push({name:name||'Гость', score:pts, time:Date.now()}); list.sort((a,b)=>b.score-a.score); while(list.length>50) list.pop(); saveLB(list); renderLB(); }
+
+  if(nickInput){ nickInput.value = localStorage.getItem('fm_nick') || ''; nickInput.addEventListener('change',()=>localStorage.setItem('fm_nick', nickInput.value.trim())); }
+  if(saveScoreBtn){ saveScoreBtn.addEventListener('click',()=> submitScore(nickInput && nickInput.value.trim(), score)); }
+  if(clearLbBtn){ clearLbBtn.addEventListener('click',()=>{ if(confirm('Очистить таблицу лидеров?')){ localStorage.removeItem('fm_leaderboard'); renderLB(); }}); }
+  renderLB();
+
+  function drawScore(){ ctx.fillStyle='#fff'; ctx.font='bold 24px Inter, system-ui, Arial'; ctx.textAlign='left'; ctx.fillText(String(score),22,36); }
+  function drawCenterText(big,small){ ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font='bold 36px Inter, system-ui, Arial'; ctx.fillText(big,c.width/2,c.height/2-10); ctx.font='16px Inter, system-ui, Arial'; ctx.fillText(small,c.width/2,c.height/2+18); }
+  function drawGetReady(){ const cx=c.width/2, cy=c.height/2-40; const text='Готов дон?'; ctx.textAlign='center'; ctx.font='bold 44px Inter, system-ui, Arial'; ctx.lineWidth=6; ctx.strokeStyle='rgba(0,0,0,.7)'; ctx.strokeText(text,cx,cy); ctx.fillStyle='#ffe27a'; ctx.fillText(text,cx,cy); const ay=cy+38; const tw=70; ctx.fillStyle='#e63939'; ctx.fillRect(cx+36,ay+20,tw,28); ctx.fillStyle='#fff'; ctx.font='bold 18px Inter, system-ui, Arial'; ctx.fillText('ехала', cx+36+tw/2, ay+41); }
+
+  function jump(){ if(state===STATE.READY){ state=STATE.PLAY; bird.flap(); ensureAudio(); playSfx(); return; } if(state===STATE.PLAY){ bird.flap(); playSfx(); return; } if(state===STATE.GAMEOVER){ reset(); return; } }
+  addEventListener('keydown',e=>{ if(['Space','ArrowUp','KeyW'].includes(e.code)){ e.preventDefault(); jump(); } });
+  c.addEventListener('pointerdown', e=>{ e.preventDefault(); jump(); });
+
+  function step(dt){ acc+=dt; while(acc>=FIXED_DT){ if(state===STATE.PLAY){ bird.physics(); updatePipes(); if(collide()){ state=STATE.GAMEOVER; justGameOver=true; } } frame++; acc-=FIXED_DT; } drawBackground(); drawPipes(); drawGround(); bird.draw(); drawScore(); if(state===STATE.READY) drawGetReady(); else if(state===STATE.GAMEOVER){ if(justGameOver){ submitScore(nickInput && nickInput.value.trim(), score); justGameOver=false; } drawCenterText('АХАХАХА ЛОХ','АЛО ЗАКАН-ЮРТ'); if(bird.y+bird.h<c.height-112) bird.physics(); } }
+  function loop(now){ const dt=now-last; last=now; step(dt); requestAnimationFrame(loop); }
+  requestAnimationFrame(loop);
+
+  // tests
+  console.assert(typeof step==='function','step() определена');
+  console.assert(typeof drawPipes==='function','drawPipes() определена');
+  console.assert(!!document.getElementById('game'), '#game canvas существует');
+  console.assert(EMBED_BG.startsWith('data:image/') && EMBED_SPRITE.startsWith('data:image/'), 'embeds are data URLs');
+  console.assert(typeof collide==='function', 'collide() определена');
+  // extra tests
+  const __len=pipes.length; spawnPipe(); console.assert(pipes.length===__len+1,'spawnPipe() добавляет трубу'); console.assert(typeof (collide())==='boolean','collide() возвращает boolean');
+})();
+
+// ------ Fullscreen toggle ------
+(() => {
+  const btn = document.getElementById('fsBtn');
+  const panel = document.querySelector('#play .panel');
+  const canvas = document.getElementById('game');
+  if(!btn || !panel) return;
+  function sync(){ btn.textContent = document.fullscreenElement ? '⏏ Выход из полноэкранного' : '⛶ Во весь экран'; }
+  btn.addEventListener('click', async () => {
+    try{
+      if(!document.fullscreenElement){
+        if(panel.requestFullscreen) await panel.requestFullscreen();
+        else if(canvas && canvas.requestFullscreen) await canvas.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    }catch(e){ console.warn('Fullscreen error', e); }
+  });
+  document.addEventListener('fullscreenchange', sync);
+  sync();
+})();
+</script>
+</body>
+</html>
